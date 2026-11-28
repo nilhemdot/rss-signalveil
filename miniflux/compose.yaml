@@ -1,0 +1,24 @@
+name: miniflux
+services:
+  db:
+    image: postgres:17.12-alpine3.24
+    environment:
+      POSTGRES_USER: miniflux
+      POSTGRES_PASSWORD: ${PG_PASSWORD:?}
+      POSTGRES_DB: miniflux
+    volumes: [db:/var/lib/postgresql/data]
+    healthcheck: { test: ["CMD", "pg_isready", "-U", "miniflux"], interval: 10s }
+    restart: unless-stopped
+  miniflux:
+    image: miniflux/miniflux:2.3.5
+    depends_on: { db: { condition: service_healthy } }
+    ports: ["127.0.0.1:8080:8080"]
+    environment:
+      DATABASE_URL: postgres://miniflux:${PG_PASSWORD:?}@db/miniflux?sslmode=disable
+      RUN_MIGRATIONS: "1"
+      CREATE_ADMIN: "1"
+      ADMIN_USERNAME: admin
+      ADMIN_PASSWORD: ${MF_ADMIN_PASSWORD:?}
+      BASE_URL: http://127.0.0.1:8080/
+    restart: unless-stopped
+volumes: { db: {} }
