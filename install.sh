@@ -8,7 +8,7 @@ link() {  # link <repo file> <target>; a differing regular file is kept as <targ
   local src=$repo/$1 dst=$2
   mkdir -p "$(dirname "$dst")"
   if [ -L "$dst" ]; then
-    [ "$(readlink "$dst")" = "$src" ] || echo "relinking $dst (was -> $(readlink "$dst"))"
+    [ "$(readlink -f "$dst")" = "$(readlink -f "$src")" ] || echo "relinking $dst (was -> $(readlink "$dst"))"
   elif [ -e "$dst" ] && ! cmp -s "$src" "$dst"; then
     mv "$dst" "$dst.pre-install.$(date +%Y%m%d%H%M%S)"; echo "backed up $dst"
   fi

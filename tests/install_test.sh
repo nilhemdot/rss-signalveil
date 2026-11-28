@@ -2,11 +2,11 @@
 # Runs install.sh against a throwaway HOME with a fake systemctl; no real files are touched.
 set -euo pipefail
 repo=$(cd "$(dirname "$0")/.." && pwd)
-h=$(mktemp -d); trap 'rm -rf "$h"' EXIT
+h=$(mktemp -d); r2= h2= h3=; trap 'rm -rf "$h" ${r2:+"$r2"} ${h2:+"$h2"} ${h3:+"$h3"}' EXIT
 mkdir -p "$h/fakebin" "$h/bin" "$h/miniflux"
 printf '#!/bin/sh\necho "systemctl $*" >> "%s/systemctl.log"\n' "$h" > "$h/fakebin/systemctl"; chmod +x "$h/fakebin/systemctl"
 fail() { echo "FAIL: $*"; exit 1; }
-run() { HOME=$h PATH="$h/fakebin:$PATH" "${2:-$repo}/install.sh" > "$h/out" 2>&1; }
+run() { HOME=$h PATH="$h/fakebin:$PATH" "$repo/install.sh" > "$h/out" 2>&1 || { cat "$h/out" >&2; return 1; }; }
 
 # a pre-existing, different script must be backed up, not lost
 echo 'old local edit' > "$h/bin/feed-digest.sh"
@@ -48,6 +48,11 @@ run
 grep -q "was -> $h/elsewhere.sh" "$h/out" || fail "old link target not reported"
 [ "$(cat "$h/elsewhere.sh")" = theirs ] || fail "old link target modified"
 
+# a relative link to the same repo file is not reported as a relink
+ln -sfn "$(realpath --relative-to="$h/bin" "$repo/bin/feed-digest.sh")" "$h/bin/feed-digest.sh"
+run
+grep -q relinking "$h/out" && fail "same-file relative link reported as relink"
+
 # a dangling env link is left alone: nothing written through it, install still completes
 rm "$h/.config/feeds.env"; ln -s "$h/nowhere/feeds.env" "$h/.config/feeds.env"; : > "$h/systemctl.log"
 run || fail "install failed on dangling env link: $(cat "$h/out")"
@@ -60,10 +65,8 @@ r2=$(mktemp -d); cp -r "$repo/." "$r2/"; rm "$r2/systemd/feed-digest.timer"
 h2=$(mktemp -d); mkdir -p "$h2/fakebin" "$h2/bin"; cp "$h/fakebin/systemctl" "$h2/fakebin/"; echo mine > "$h2/bin/feed-digest.sh"
 if HOME=$h2 PATH="$h2/fakebin:$PATH" "$r2/install.sh" >/dev/null 2>&1; then fail "install succeeded with a missing repo file"; fi
 [ "$(cat "$h2/bin/feed-digest.sh")" = mine ] && [ ! -L "$h2/bin/feed-digest.sh" ] || fail "user file touched despite missing repo file"
-rm -rf "$r2"
 # and a complete repo on a fresh HOME creates every parent dir itself
 h3=$(mktemp -d); mkdir "$h3/fakebin"; cp "$h/fakebin/systemctl" "$h3/fakebin/"
 HOME=$h3 PATH="$h3/fakebin:$PATH" "$repo/install.sh" >/dev/null || fail "fresh HOME install failed"
 [ -L "$h3/miniflux/compose.yaml" ] && [ -L "$h3/bin/feed-digest.sh" ] || fail "fresh HOME dirs not created"
-rm -rf "$h2" "$h3"
 echo "PASS install_test"
