@@ -7,15 +7,23 @@ units=$HOME/.config/systemd/user
 link() {  # link <repo file> <target>; a differing regular file is kept as <target>.pre-install.<time>
   local src=$repo/$1 dst=$2
   mkdir -p "$(dirname "$dst")"
-  if [ -e "$dst" ] && [ ! -L "$dst" ] && ! cmp -s "$src" "$dst"; then
+  if [ -L "$dst" ]; then
+    [ "$(readlink "$dst")" = "$src" ] || echo "relinking $dst (was -> $(readlink "$dst"))"
+  elif [ -e "$dst" ] && ! cmp -s "$src" "$dst"; then
     mv "$dst" "$dst.pre-install.$(date +%Y%m%d%H%M%S)"; echo "backed up $dst"
   fi
   ln -sfn "$src" "$dst"; echo "linked $dst"
 }
 seed() {  # seed <example> <target>: create a private env file from the example only if missing
+  if [ -L "$2" ] && [ ! -e "$2" ]; then echo "warning: $2 is a dangling link; left alone" >&2; return 0; fi
   [ -e "$2" ] && return 0
   mkdir -p "$(dirname "$2")"; (umask 077; cp "$repo/$1" "$2"); echo "created $2 from $1: fill in the blank values"
 }
+
+for f in bin/feed-digest.sh systemd/feed-digest.service systemd/feed-digest.timer miniflux/compose.yaml \
+         feeds.env.example miniflux/env.example; do  # check all first: a partial checkout must not move live files aside
+  [ -f "$repo/$f" ] || { echo "missing $repo/$f; is the checkout on the right branch?" >&2; exit 1; }
+done
 
 link bin/feed-digest.sh          "$HOME/bin/feed-digest.sh"
 link systemd/feed-digest.service "$units/feed-digest.service"

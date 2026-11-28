@@ -8,7 +8,7 @@ A daily Miniflux digest: `feed-digest.timer` runs `feed-digest.sh` at 06:30. The
 2. Fill in the blank values in `~/.config/feeds.env` and `~/miniflux/.env`, both mode 600. On first run, install.sh creates them from `feeds.env.example` and `miniflux/env.example`.
 3. Start Miniflux with `docker compose -f ~/miniflux/compose.yaml up -d`.
 
-The links point into this checkout, so keep it on a branch that contains these files.
+The links point into this checkout, so keep it on a branch that contains these files. To pause the digest, run `systemctl --user stop feed-digest.timer`, not `disable`. systemd treats the linked units as `systemctl link`ed, so `disable` can also delete their links in `~/.config/systemd/user`. If that happens, re-run `./install.sh`.
 
 ## Tests
 
