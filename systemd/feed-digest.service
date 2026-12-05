@@ -1,0 +1,8 @@
+[Unit]
+Description=Daily Miniflux digest
+
+[Service]
+Type=oneshot
+# docker.service is socket-activated only; touching the socket starts dockerd and its restart:unless-stopped containers
+ExecStartPre=/usr/bin/docker info --format {{.ServerVersion}}
+ExecStart=%h/bin/feed-digest.sh
