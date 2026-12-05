@@ -20,12 +20,13 @@ seed() {  # seed <example> <target>: create a private env file from the example 
   mkdir -p "$(dirname "$2")"; (umask 077; cp "$repo/$1" "$2"); echo "created $2 from $1: fill in the blank values"
 }
 
-for f in bin/feed-digest.sh systemd/feed-digest.service systemd/feed-digest.timer miniflux/compose.yaml \
+for f in bin/feed-digest.sh bin/miniflux-mcp-run systemd/feed-digest.service systemd/feed-digest.timer miniflux/compose.yaml \
          feeds.env.example miniflux/env.example; do  # check all first: a partial checkout must not move live files aside
   [ -f "$repo/$f" ] || { echo "missing $repo/$f; is the checkout on the right branch?" >&2; exit 1; }
 done
 
 link bin/feed-digest.sh          "$HOME/bin/feed-digest.sh"
+link bin/miniflux-mcp-run        "$HOME/bin/miniflux-mcp-run"   # Claude Code's miniflux MCP server entry runs this path
 link systemd/feed-digest.service "$units/feed-digest.service"
 link systemd/feed-digest.timer   "$units/feed-digest.timer"
 link miniflux/compose.yaml       "$HOME/miniflux/compose.yaml"   # compose reads .env from ~/miniflux, next to the link

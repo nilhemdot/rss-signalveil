@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Launch the miniflux MCP server for Claude Code with Miniflux settings from feeds.env (the same file the digest reads).
+set -euo pipefail
+env_file=$HOME/.config/feeds.env bin=$HOME/.local/bin/miniflux-mcp
+[ -r "$env_file" ] || { echo "miniflux-mcp-run: $env_file missing or unreadable" >&2; exit 1; }
+[ -x "$bin" ] || { echo "miniflux-mcp-run: $bin not installed" >&2; exit 1; }
+. "$env_file"
+# only these two reach the server; anything else in feeds.env stays unexported
+MINIFLUX_URL=$MINIFLUX_URL MINIFLUX_API_KEY=$MINIFLUX_API_KEY exec "$bin" "$@"

@@ -11,7 +11,7 @@ run() { HOME=$h PATH="$h/fakebin:$PATH" "$repo/install.sh" > "$h/out" 2>&1 || { 
 # a pre-existing, different script must be backed up, not lost
 echo 'old local edit' > "$h/bin/feed-digest.sh"
 run
-for p in bin/feed-digest.sh .config/systemd/user/feed-digest.service .config/systemd/user/feed-digest.timer miniflux/compose.yaml; do
+for p in bin/feed-digest.sh bin/miniflux-mcp-run .config/systemd/user/feed-digest.service .config/systemd/user/feed-digest.timer miniflux/compose.yaml; do
   [ -L "$h/$p" ] || fail "$p is not a symlink"
   [ -e "$h/$p" ] || fail "$p symlink is dangling"
 done
@@ -69,4 +69,12 @@ if HOME=$h2 PATH="$h2/fakebin:$PATH" "$r2/install.sh" >/dev/null 2>&1; then fail
 h3=$(mktemp -d); mkdir "$h3/fakebin"; cp "$h/fakebin/systemctl" "$h3/fakebin/"
 HOME=$h3 PATH="$h3/fakebin:$PATH" "$repo/install.sh" >/dev/null || fail "fresh HOME install failed"
 [ -L "$h3/miniflux/compose.yaml" ] && [ -L "$h3/bin/feed-digest.sh" ] || fail "fresh HOME dirs not created"
+
+# the MCP wrapper passes only the Miniflux settings to the server, and fails clearly without its inputs
+{ HOME=$h3 "$h3/bin/miniflux-mcp-run" 2>&1 || true; } | grep -q "not installed" || fail "wrapper: missing binary not reported"
+mkdir -p "$h3/.local/bin"; printf '#!/bin/sh\nenv\n' > "$h3/.local/bin/miniflux-mcp"; chmod +x "$h3/.local/bin/miniflux-mcp"
+printf 'MINIFLUX_URL=http://x\nMINIFLUX_API_KEY=k1\nVAULT=/v\n' > "$h3/.config/feeds.env"
+env_out=$(HOME=$h3 "$h3/bin/miniflux-mcp-run")
+grep -qx 'MINIFLUX_URL=http://x' <<<"$env_out" && grep -qx 'MINIFLUX_API_KEY=k1' <<<"$env_out" || fail "wrapper: settings not passed"
+grep -q '^VAULT=' <<<"$env_out" && fail "wrapper: leaked other feeds.env vars"
 echo "PASS install_test"
