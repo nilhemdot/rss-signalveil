@@ -8,3 +8,4 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: bash tests/install_test.sh
+      - run: bash tests/feed_digest_test.sh

@@ -3,7 +3,7 @@
 # Self-check: FIXTURE=<entries.json> DRY_RUN=1 prints the prompt without calling Claude or Miniflux writes.
 set -euo pipefail
 . "$HOME/.config/feeds.env"              # not exported, so claude never sees the key
-CLAUDE=$HOME/.local/share/mise/shims/claude   # shim survives mise version bumps; command-wrappers/ was removed
+CLAUDE=${CLAUDE:-$HOME/.local/share/mise/shims/claude}   # shim survives mise version bumps; command-wrappers/ was removed
 TOPICS="1) LLM training and post-training (RL, reasoning, RLHF, data); 2) interpretability and alignment (mechanistic interpretability, AI safety, alignment research, AI governance); 3) agents and tool use; 4) evaluation and benchmarks; 5) open-weight model releases; 6) inference efficiency and ML systems; 7) applied LLM engineering (RAG, evals in practice, prompting)"
 api() { curl -fsS --retry 20 --retry-delay 15 --retry-all-errors --max-time 60 \
           -H @<(printf 'X-Auth-Token: %s' "$MINIFLUX_API_KEY") "$@"; }
@@ -31,7 +31,7 @@ EOF
 )
 [ "${DRY_RUN:-0}" = 1 ] && { printf '%s\n' "$prompt"; exit 0; }
 
-work=$(mktemp -d /tmp/feed-digest.XXXXXX); trap 'rm -rf "$work"' EXIT
+work=$(mktemp -d -t feed-digest.XXXXXX); trap 'rm -rf "$work"' EXIT
 (cd "$work" && printf '%s' "$prompt" | timeout 600 "$CLAUDE" -p --permission-mode dontAsk --max-turns 1 \
    --tools "" --strict-mcp-config --setting-sources project --no-session-persistence) > "$work/out.md" \
   || { rc=$?; echo "claude failed (rc=$rc): $(head -c 2000 "$work/out.md")" >&2; exit "$rc"; }  # claude -p prints errors on stdout
@@ -39,5 +39,13 @@ work=$(mktemp -d /tmp/feed-digest.XXXXXX); trap 'rm -rf "$work"' EXIT
 
 out="$VAULT/Feeds/$(date +%F).md"; mkdir -p "$VAULT/Feeds"
 { printf '\n## %s run (%s entries)\n\n' "$(date +%H:%M)" "$n"; cat "$work/out.md"; } >> "$out"   # append: a second run never overwrites
+# keep the day's raw entries for later steps; merge so a second run adds to the morning's
+ent=${SV_STATE_DIR:-$HOME/.local/state/signalveil}/entries; mkdir -p "$ent"; ef=$ent/$(date +%F).json
+tmp=$(mktemp "$ent/.merge.XXXXXX")   # mktemp makes it 600; mv keeps that mode
+prev=$ef; [ -s "$ef" ] || prev=/dev/null   # items on stdin: 150 entries can exceed the 128K per-argument limit
+jq -cs 'add | unique_by(.id)' "$prev" - <<<"$items" > "$tmp" \
+  || { rm -f "$tmp"; echo "could not merge into $ef; entries left unread" >&2; exit 1; }
+mv "$tmp" "$ef"
+
 api -X PUT -H 'Content-Type: application/json' -d "{\"entry_ids\":$ids,\"status\":\"read\"}" "$MINIFLUX_URL/v1/entries" >/dev/null
 echo "wrote $n entries to $out"
