@@ -32,7 +32,7 @@ Reply with ONLY this JSON, no prose, no code fence:
 $done_urls
 </already_queued>
 <entries>
-$(jq -c '.[] | walk(if type == "string" then gsub("(?i)</?\\s*entries[^>]*>"; "") else . end)' "$entries")
+$(jq -c '.[] | {title, feed, url, excerpt: ((.excerpt // "")[0:200])} | walk(if type == "string" then gsub("(?i)</?\\s*entries[^>]*>"; "") else . end)' "$entries")
 </entries>
 EOF
 )
