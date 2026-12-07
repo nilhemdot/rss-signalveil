@@ -31,6 +31,7 @@ entries 2 3; run
 s=$h/state; mkdir -p "$s/entries"; echo 'not json' > "$s/entries/$(date +%F).json"; : > "$h/put.log"
 SV_STATE_DIR=$s HOME=$h PATH="$h/fakebin:$PATH" CLAUDE=$h/claude "$repo/bin/feed-digest.sh" > "$h/out" 2>&1 && fail "corrupt state should fail"
 [ -s "$h/put.log" ] && fail "entries marked read despite failed merge"
+[ "$(grep -c ' run (' "$h/vault/Feeds/$(date +%F).md")" = 2 ] || fail "failed merge still appended a digest to the vault"
 grep -q 'not json' "$s/entries/$(date +%F).json" || fail "corrupt file was overwritten"
 ls -A "$s/entries" | grep -q merge && fail "temp file left behind"
 echo "feed_digest_test: ok"

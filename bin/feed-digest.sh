@@ -37,15 +37,18 @@ work=$(mktemp -d -t feed-digest.XXXXXX); trap 'rm -rf "$work"' EXIT
   || { rc=$?; echo "claude failed (rc=$rc): $(head -c 2000 "$work/out.md")" >&2; exit "$rc"; }  # claude -p prints errors on stdout
 [ -s "$work/out.md" ] || { echo "empty digest; entries left unread" >&2; exit 1; }
 
-out="$VAULT/Feeds/$(date +%F).md"; mkdir -p "$VAULT/Feeds"
-{ printf '\n## %s run (%s entries)\n\n' "$(date +%H:%M)" "$n"; cat "$work/out.md"; } >> "$out"   # append: a second run never overwrites
-# keep the day's raw entries for later steps; merge so a second run adds to the morning's
-ent=${SV_STATE_DIR:-$HOME/.local/state/signalveil}/entries; mkdir -p "$ent"; ef=$ent/$(date +%F).json
+day=$(date +%F)   # once, so a run that crosses midnight files the digest and the entries under the same day
+# keep the day's raw entries for later steps; merge so a second run adds to the morning's.
+# before the vault append: a failed merge must not leave a digest behind that every retry would duplicate
+ent=${SV_STATE_DIR:-$HOME/.local/state/signalveil}/entries; mkdir -p "$ent"; ef=$ent/$day.json
 tmp=$(mktemp "$ent/.merge.XXXXXX")   # mktemp makes it 600; mv keeps that mode
 prev=$ef; [ -s "$ef" ] || prev=/dev/null   # items on stdin: 150 entries can exceed the 128K per-argument limit
 jq -cs 'add | unique_by(.id)' "$prev" - <<<"$items" > "$tmp" \
   || { rm -f "$tmp"; echo "could not merge into $ef; entries left unread" >&2; exit 1; }
 mv "$tmp" "$ef"
+
+out="$VAULT/Feeds/$day.md"; mkdir -p "$VAULT/Feeds"
+{ printf '\n## %s run (%s entries)\n\n' "$(date +%H:%M)" "$n"; cat "$work/out.md"; } >> "$out"   # append: a second run never overwrites
 
 api -X PUT -H 'Content-Type: application/json' -d "{\"entry_ids\":$ids,\"status\":\"read\"}" "$MINIFLUX_URL/v1/entries" >/dev/null
 echo "wrote $n entries to $out"

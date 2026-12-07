@@ -11,7 +11,7 @@ run() { HOME=$h PATH="$h/fakebin:$PATH" "$repo/install.sh" > "$h/out" 2>&1 || { 
 # a pre-existing, different script must be backed up, not lost
 echo 'old local edit' > "$h/bin/feed-digest.sh"
 run
-for p in bin/feed-digest.sh bin/miniflux-mcp-run .config/systemd/user/feed-digest.service .config/systemd/user/feed-digest.timer miniflux/compose.yaml; do
+for p in bin/feed-digest.sh bin/video-scripts.sh bin/miniflux-mcp-run .config/systemd/user/feed-digest.service .config/systemd/user/feed-digest.timer miniflux/compose.yaml; do
   [ -L "$h/$p" ] || fail "$p is not a symlink"
   [ -e "$h/$p" ] || fail "$p symlink is dangling"
 done
