@@ -9,7 +9,7 @@ api() { curl -fsS --retry 20 --retry-delay 15 --retry-all-errors --max-time 60 \
           -H @<(printf 'X-Auth-Token: %s' "$MINIFLUX_API_KEY") "$@"; }
 
 raw=$(if [ -n "${FIXTURE:-}" ]; then cat "$FIXTURE"; else
-        api "$MINIFLUX_URL/v1/entries?status=unread&limit=150&order=published_at&direction=asc"; fi)
+        api "$MINIFLUX_URL/v1/entries?status=unread&limit=300&order=published_at&direction=asc"; fi)
 items=$(jq -c '[.entries[] | {id, feed: .feed.title, title, url,
           excerpt: ((.content // "") | gsub("<[^>]*>"; " ") | gsub("\\s+"; " ") | .[0:500])}]
         | walk(if type == "string" then gsub("(?i)</?\\s*feed_items[^>]*>"; "") else . end)' <<<"$raw")
@@ -42,7 +42,7 @@ day=$(date +%F)   # once, so a run that crosses midnight files the digest and th
 # before the vault append: a failed merge must not leave a digest behind that every retry would duplicate
 ent=${SV_STATE_DIR:-$HOME/.local/state/signalveil}/entries; mkdir -p "$ent"; ef=$ent/$day.json
 tmp=$(mktemp "$ent/.merge.XXXXXX")   # mktemp makes it 600; mv keeps that mode
-prev=$ef; [ -s "$ef" ] || prev=/dev/null   # items on stdin: 150 entries can exceed the 128K per-argument limit
+prev=$ef; [ -s "$ef" ] || prev=/dev/null   # items on stdin: 300 entries can exceed the 128K per-argument limit
 jq -cs 'add | unique_by(.id)' "$prev" - <<<"$items" > "$tmp" \
   || { rm -f "$tmp"; echo "could not merge into $ef; entries left unread" >&2; exit 1; }
 mv "$tmp" "$ef"
